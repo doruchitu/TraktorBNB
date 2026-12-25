@@ -21,6 +21,14 @@ class UserOut(BaseModel):
     class Config:
         from_attributes = True
 
+class UserPublicOut(BaseModel):  
+    id: int
+    nume: str
+    prenume: str
+
+    class Config:
+        from_attributes = True
+
 # MACHINERY
 
 class MachineryCreate(BaseModel):
@@ -31,8 +39,8 @@ class MachineryCreate(BaseModel):
     pret_zi: float
     descriere: Optional[str] = ""
     imagine_url: Optional[str] = ""
-    data_disponibil_de: Optional[DateType] = None    
-    data_disponibil_pana: Optional[DateType] = None  
+    data_disponibil_de: Optional[DateType] = None
+    data_disponibil_pana: Optional[DateType] = None
 
 class MachineryOut(BaseModel):
     id: int
@@ -45,9 +53,15 @@ class MachineryOut(BaseModel):
     imagine_url: str
     disponibil: bool
     created_at: datetime
-    data_disponibil_de: Optional[DateType]    
-    data_disponibil_pana: Optional[DateType]  
-    owner: UserOut         
+    data_disponibil_de: Optional[DateType]
+    data_disponibil_pana: Optional[DateType]
+    owner: UserPublicOut  
+
+    class Config:
+        from_attributes = True
+
+class MachineryWithOwnerContactOut(MachineryOut):  
+    owner: UserOut
 
     class Config:
         from_attributes = True
@@ -67,8 +81,8 @@ class BookingOut(BaseModel):
     data_start: datetime
     data_end: datetime
     created_at: datetime
-    utilaj: MachineryOut    # detalii utilaj
-    client: UserOut         # detalii client
+    utilaj: MachineryWithOwnerContactOut 
+    client: UserOut
 
     class Config:
         from_attributes = True
@@ -93,7 +107,7 @@ class ReviewOut(BaseModel):
     rating: int
     comentariu: str | None
     created_at: datetime
-    client: UserOut
+    client: UserPublicOut 
 
     class Config:
         from_attributes = True
