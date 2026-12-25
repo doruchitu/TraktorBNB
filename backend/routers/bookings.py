@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import timedelta
+from datetime import datetime, date, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from database import SessionLocal
 import entities, schemas
 from auth import get_current_user
@@ -15,6 +16,20 @@ def get_db():
     finally:
         db.close()
 
+def _ro_tz():
+    try:
+        return ZoneInfo("Europe/Bucharest")
+    except Exception:
+        return timezone(timedelta(hours=2))
+
+def _today_ro() -> date:
+    return datetime.now(_ro_tz()).date()
+
+def _to_ro_date(dt: datetime) -> date:
+    if dt.tzinfo is not None:
+        return dt.astimezone(_ro_tz()).date()
+    return dt.date()
+
 
 @router.post("/", response_model=schemas.BookingOut)
 def create_booking(
@@ -22,7 +37,12 @@ def create_booking(
     db: Session = Depends(get_db),
     current_user: entities.User = Depends(get_current_user)
 ):
-    utilaj = db.query(entities.Machinery).filter(entities.Machinery.id == booking.utilaj_id).first()
+    utilaj = (
+        db.query(entities.Machinery)
+        .filter(entities.Machinery.id == booking.utilaj_id)
+        .with_for_update()
+        .first()
+    )
     if not utilaj:
         raise HTTPException(status_code=404, detail="Utilajul nu a fost găsit")
     if not utilaj.disponibil:
@@ -30,11 +50,41 @@ def create_booking(
     if utilaj.owner_id == current_user.id:
         raise HTTPException(status_code=400, detail="Nu îți poți rezerva propriul utilaj")
 
+    start_date = _to_ro_date(booking.data_start)
+    end_date = _to_ro_date(booking.data_end)
+
+    if end_date < start_date:
+        raise HTTPException(status_code=400, detail="Data de sfârșit nu poate fi înainte de data de început.")
+    if start_date < _today_ro():
+        raise HTTPException(status_code=400, detail="Nu poți face o rezervare în trecut.")
+    if utilaj.data_disponibil_de and start_date < utilaj.data_disponibil_de:
+        raise HTTPException(status_code=400, detail=f"Utilajul este disponibil începând cu {utilaj.data_disponibil_de}.")
+    if utilaj.data_disponibil_pana and end_date > utilaj.data_disponibil_pana:
+        raise HTTPException(status_code=400, detail=f"Utilajul este disponibil până la {utilaj.data_disponibil_pana}.")
+
+    start_dt = datetime.combine(start_date, time.min)
+    end_dt_inclusive = datetime.combine(end_date, time(23, 59, 59, 999999))
+
+    conflict = db.query(entities.Booking).filter(
+        entities.Booking.utilaj_id == booking.utilaj_id,
+        entities.Booking.status.in_([
+            entities.BookingStatus.PENDING,
+            entities.BookingStatus.APPROVED,
+        ]),
+        entities.Booking.data_start <= end_dt_inclusive,
+        entities.Booking.data_end >= start_dt,
+    ).first()
+    if conflict:
+        raise HTTPException(
+            status_code=409,
+            detail="Intervalul selectat se suprapune cu o altă rezervare existentă."
+        )
+
     new_booking = entities.Booking(
         utilaj_id=booking.utilaj_id,
         client_id=current_user.id,
-        data_start=booking.data_start,
-        data_end=booking.data_end,
+        data_start=start_dt,
+        data_end=datetime.combine(end_date, time.min),
     )
     db.add(new_booking)
     db.commit()
@@ -67,12 +117,35 @@ def approve_booking(
     db: Session = Depends(get_db),
     current_user: entities.User = Depends(get_current_user)
 ):
-    booking = db.query(entities.Booking).filter(entities.Booking.id == booking_id).first()
+    booking = (
+        db.query(entities.Booking)
+        .filter(entities.Booking.id == booking_id)
+        .with_for_update()
+        .first()
+    )
     if not booking:
         raise HTTPException(status_code=404, detail="Rezervarea nu a fost găsită")
     if booking.utilaj.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Nu ai permisiunea să aprobi această rezervare")
-    booking.status = "approved"
+    if booking.status != entities.BookingStatus.PENDING:
+        raise HTTPException(status_code=400, detail=f"Nu poți aproba o rezervare cu statusul '{booking.status}'.")
+
+    start_dt = datetime.combine(booking.data_start.date(), time.min)
+    end_dt_inclusive = datetime.combine(booking.data_end.date(), time(23, 59, 59, 999999))
+    conflict = db.query(entities.Booking).filter(
+        entities.Booking.utilaj_id == booking.utilaj_id,
+        entities.Booking.id != booking.id,
+        entities.Booking.status == entities.BookingStatus.APPROVED,
+        entities.Booking.data_start <= end_dt_inclusive,
+        entities.Booking.data_end >= start_dt,
+    ).first()
+    if conflict:
+        raise HTTPException(
+            status_code=409,
+            detail="Există deja o rezervare aprobată care se suprapune cu acest interval."
+        )
+
+    booking.status = entities.BookingStatus.APPROVED
     db.commit()
     return {"message": "Rezervare aprobată"}
 
@@ -83,12 +156,20 @@ def reject_booking(
     db: Session = Depends(get_db),
     current_user: entities.User = Depends(get_current_user)
 ):
-    booking = db.query(entities.Booking).filter(entities.Booking.id == booking_id).first()
+    booking = (
+        db.query(entities.Booking)
+        .filter(entities.Booking.id == booking_id)
+        .with_for_update()
+        .first()
+    )
     if not booking:
         raise HTTPException(status_code=404, detail="Rezervarea nu a fost găsită")
     if booking.utilaj.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Nu ai permisiunea să respecți această rezervare")
-    booking.status = "rejected"
+        raise HTTPException(status_code=403, detail="Nu ai permisiunea să respingi această rezervare")
+    if booking.status != entities.BookingStatus.PENDING:
+        raise HTTPException(status_code=400, detail=f"Nu poți respinge o rezervare cu statusul '{booking.status}'.")
+
+    booking.status = entities.BookingStatus.REJECTED
     db.commit()
     return {"message": "Rezervare respinsă"}
 
@@ -99,12 +180,20 @@ def cancel_booking(
     db: Session = Depends(get_db),
     current_user: entities.User = Depends(get_current_user)
 ):
-    booking = db.query(entities.Booking).filter(entities.Booking.id == booking_id).first()
+    booking = (
+        db.query(entities.Booking)
+        .filter(entities.Booking.id == booking_id)
+        .with_for_update()
+        .first()
+    )
     if not booking:
         raise HTTPException(status_code=404, detail="Rezervarea nu a fost găsită")
     if booking.client_id != current_user.id:
         raise HTTPException(status_code=403, detail="Nu ai permisiunea să anulezi această rezervare")
-    booking.status = "cancelled"
+    if booking.status not in [entities.BookingStatus.PENDING, entities.BookingStatus.APPROVED]:
+        raise HTTPException(status_code=400, detail=f"Nu poți anula o rezervare cu statusul '{booking.status}'.")
+
+    booking.status = entities.BookingStatus.CANCELLED
     db.commit()
     return {"message": "Rezervare anulată"}
 
@@ -113,14 +202,17 @@ def cancel_booking(
 def get_zile_ocupate(utilaj_id: int, db: Session = Depends(get_db)):
     bookings = db.query(entities.Booking).filter(
         entities.Booking.utilaj_id == utilaj_id,
-        entities.Booking.status.in_(["pending", "approved"])
+        entities.Booking.status.in_([
+            entities.BookingStatus.PENDING,
+            entities.BookingStatus.APPROVED,
+        ])
     ).all()
 
-    zile_ocupate = []
+    zile_ocupate = set()
     for booking in bookings:
         current = booking.data_start.date()
         while current <= booking.data_end.date():
-            zile_ocupate.append(str(current))
+            zile_ocupate.add(str(current))
             current += timedelta(days=1)
 
-    return {"zile_ocupate": zile_ocupate}
+    return {"zile_ocupate": sorted(zile_ocupate)}

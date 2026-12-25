@@ -82,12 +82,57 @@ def delete_machinery(
     db: Session = Depends(get_db),
     current_user: entities.User = Depends(get_current_user)
 ):
-    machinery = db.query(entities.Machinery).filter(entities.Machinery.id == machinery_id).first()
+    machinery = (
+        db.query(entities.Machinery)
+        .filter(entities.Machinery.id == machinery_id)
+        .with_for_update()
+        .first()
+    )
     if not machinery:
         raise HTTPException(status_code=404, detail="Utilajul nu a fost găsit")
     if machinery.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Nu ai permisiunea să ștergi acest utilaj")
-    
-    db.delete(machinery)
+
+    active_booking = (
+        db.query(entities.Booking)
+        .filter(
+            entities.Booking.utilaj_id == machinery_id,
+            entities.Booking.status.in_([
+                entities.BookingStatus.PENDING,
+                entities.BookingStatus.APPROVED,
+            ])
+        )
+        .first()
+    )
+    if active_booking:
+        raise HTTPException(
+            status_code=409,
+            detail="Nu poți șterge utilajul deoarece are rezervări active (în așteptare sau aprobate)."
+        )
+
+    booking_ids = [
+        b_id for (b_id,) in db.query(entities.Booking.id)
+        .filter(entities.Booking.utilaj_id == machinery_id)
+        .all()
+    ]
+
+    if booking_ids:
+        db.query(entities.Review).filter(
+            (entities.Review.utilaj_id == machinery_id)
+            | (entities.Review.booking_id.in_(booking_ids))
+        ).delete(synchronize_session=False)
+    else:
+        db.query(entities.Review).filter(
+            entities.Review.utilaj_id == machinery_id
+        ).delete(synchronize_session=False)
+
+    db.query(entities.Booking).filter(
+        entities.Booking.utilaj_id == machinery_id
+    ).delete(synchronize_session=False)
+
+    db.query(entities.Machinery).filter(
+        entities.Machinery.id == machinery_id
+    ).delete(synchronize_session=False)
+
     db.commit()
     return {"message": "Utilaj șters cu succes"}

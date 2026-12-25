@@ -6,6 +6,24 @@ import { signOut, onAuthStateChanged } from "firebase/auth";
 
 const judete = ["Toate", "Cluj", "Timiș", "Brașov", "Iași", "Sibiu", "Mureș", "Alba", "Galați", "Suceava", "Dolj"];
 
+const formatDateLocal = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const parseDateLocal = (dateStr) => {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const calcNumarZile = (startStr, endStr) => {
+  const [y1, m1, d1] = startStr.split("-").map(Number);
+  const [y2, m2, d2] = endStr.split("-").map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1;
+};
+
 export default function Home() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
@@ -99,7 +117,7 @@ const handleLogout = async () => {
       });
       setUtilaje(utilaje.filter(u => u.id !== utilajId));
     } catch (err) {
-      alert("Eroare la ștergerea utilajului.");
+      alert(err.response?.data?.detail || "Eroare la ștergerea utilajului.");
     }
   };
 
@@ -118,38 +136,28 @@ const handleLogout = async () => {
     }
   };
 
-  const esteOcupata = (data) => {
-    const str = data.toISOString().split("T")[0];
-    return zileOcupate.includes(str);
+const esteOcupata = (data) => {
+    return zileOcupate.includes(formatDateLocal(data));
   };
 
   const esteDisponibila = (data, utilaj) => {
-    const azi = new Date();
-    azi.setHours(0, 0, 0, 0);
-    if (data < azi) return false;
-    if (utilaj.data_disponibil_de && utilaj.data_disponibil_pana) {
-      const de = new Date(utilaj.data_disponibil_de);
-      const pana = new Date(utilaj.data_disponibil_pana);
-      if (data < de || data > pana) return false;
-    }
+    const str = formatDateLocal(data);
+    const aziStr = formatDateLocal(new Date());
+    if (str < aziStr) return false;
+    if (utilaj.data_disponibil_de && str < utilaj.data_disponibil_de) return false;
+    if (utilaj.data_disponibil_pana && str > utilaj.data_disponibil_pana) return false;
     return true;
   };
 
   const esteSelectata = (data) => {
-    const str = data.toISOString().split("T")[0];
-    if (dataStart && str === dataStart) return true;
-    if (dataEnd && str === dataEnd) return true;
-    if (dataStart && dataEnd) {
-      const start = new Date(dataStart);
-      const end = new Date(dataEnd);
-      return data >= start && data <= end;
-    }
-    return false;
+    const str = formatDateLocal(data);
+    if (dataStart && dataEnd) return str >= dataStart && str <= dataEnd;
+    return (dataStart && str === dataStart) || (dataEnd && str === dataEnd);
   };
 
   const handleClickZi = (data) => {
     if (esteOcupata(data) || !esteDisponibila(data, modalUtilaj)) return;
-    const str = data.toISOString().split("T")[0];
+    const str = formatDateLocal(data);
     if (!dataStart || (dataStart && dataEnd)) {
       setDataStart(str);
       setDataEnd(null);
@@ -158,9 +166,8 @@ const handleLogout = async () => {
         setDataStart(str);
         setDataEnd(null);
       } else {
-        const start = new Date(dataStart);
-        const end = new Date(str);
-        let current = new Date(start);
+        let current = parseDateLocal(dataStart);
+        const end = parseDateLocal(str);
         let valid = true;
         while (current <= end) {
           if (esteOcupata(current)) { valid = false; break; }
@@ -187,8 +194,8 @@ const handleLogout = async () => {
       const token = await auth.currentUser.getIdToken();
       await api.post("/bookings/", {
         utilaj_id: modalUtilaj.id,
-        data_start: new Date(dataStart).toISOString(),
-        data_end: new Date(dataEnd).toISOString(),
+        data_start: `${dataStart}T00:00:00`,
+        data_end: `${dataEnd}T00:00:00`,
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -639,8 +646,8 @@ const handleLogout = async () => {
                     </div>
                     {dataStart && dataEnd && (
                       <p className="mt-2 mb-0 text-[#2d4a2d] font-bold">
-                        💰 Total: {Math.ceil((new Date(dataEnd) - new Date(dataStart)) / (1000 * 60 * 60 * 24) + 1) * modalUtilaj.pret_zi} lei
-                        ({Math.ceil((new Date(dataEnd) - new Date(dataStart)) / (1000 * 60 * 60 * 24) + 1)} zile)
+                        💰 Total: {calcNumarZile(dataStart, dataEnd) * modalUtilaj.pret_zi} lei
+                        ({calcNumarZile(dataStart, dataEnd)} zile)
                       </p>
                     )}
                   </div>
