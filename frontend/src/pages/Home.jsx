@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { auth } from "../firebase";
-import { signOut } from "firebase/auth";
+import { signOut, onAuthStateChanged } from "firebase/auth";
 
 const judete = ["Toate", "Cluj", "Timiș", "Brașov", "Iași", "Sibiu", "Mureș", "Alba", "Galați", "Suceava", "Dolj"];
 
@@ -36,8 +36,20 @@ export default function Home() {
     else setUser({ nume: "Fermier" });
     setTimeout(() => setVisible(true), 50);
 
-    const firebaseUser = auth.currentUser;
-    if (firebaseUser) setCurrentUserEmail(firebaseUser.email);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) return;
+      setCurrentUserEmail(firebaseUser.email);
+      try {
+        const idToken = await firebaseUser.getIdToken();
+        const res = await api.get("/users/me", {
+          headers: { Authorization: `Bearer ${idToken}` }
+        });
+        setUser(res.data);
+        localStorage.setItem("user", JSON.stringify(res.data));
+      } catch (err) {
+        console.error("Eroare la încărcarea profilului:", err);
+      }
+    });
 
     api.get("/machinery/")
       .then(res => {
@@ -63,6 +75,8 @@ export default function Home() {
     api.get("/stats/rating-general")
       .then(res => setStats(prev => ({ ...prev, rating_general: res.data.average, rating_count: res.data.count })))
       .catch(err => {});
+
+    return () => unsubscribe();
   }, []);
 
 const handleLogout = async () => {
@@ -363,7 +377,7 @@ const handleLogout = async () => {
                       <span className="text-[14px] text-[#5a7a5a] font-sans font-semibold"> / zi</span>
                     </div>
                     <div className="flex gap-2">
-                      {u.owner?.id === user?.id && (
+                      {user?.id != null && u.owner?.id != null && Number(u.owner.id) === Number(user.id) && (
                         <button
                           onClick={(e) => { e.stopPropagation(); handleSterge(u.id); }}
                           className="bg-white text-red-600 border border-red-600 rounded-md px-3.5 py-2 text-[13px] hover:bg-red-50 transition-colors font-sans"
