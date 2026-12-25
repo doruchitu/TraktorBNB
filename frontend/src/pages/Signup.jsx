@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../firebase';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, deleteUser, signOut } from 'firebase/auth';
 import api from '../services/api';
 
 function Signup() {
@@ -28,24 +28,41 @@ function Signup() {
     const validationError = validate();
     if (validationError) { setError(validationError); return; }
 
-    setLoading(true);
+setLoading(true);
+    let firebaseUser = null;
+    let dbCreated = false;
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+      firebaseUser = userCredential.user;
 
-      await updateProfile(userCredential.user, {
+      await updateProfile(firebaseUser, {
         displayName: `${formData.nume} ${formData.prenume}`
       });
 
-      await api.post("/users/", {
-        nume: formData.nume,
-        prenume: formData.prenume,
-        email: formData.email,
-        telefon: formData.telefon,
-        password: formData.password,
-      });
+      const token = await firebaseUser.getIdToken();
+      await api.post(
+        "/users/",
+        {
+          nume: formData.nume,
+          prenume: formData.prenume,
+          telefon: formData.telefon,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      dbCreated = true;
 
+      await signOut(auth);
       navigate('/login');
     } catch (err) {
+      if (firebaseUser && !dbCreated) {
+        try {
+          await deleteUser(firebaseUser);
+        } catch (cleanupErr) {
+          console.error('Nu s-a putut șterge contul Firebase după eroare:', cleanupErr);
+        }
+      }
       if (err.code === 'auth/email-already-in-use') {
         setError('Email-ul este deja folosit.');
       } else {

@@ -5,7 +5,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from database import engine
-from auth import hash_password, get_db, get_current_user
+from auth import get_db, get_current_user, oauth2_scheme, verify_firebase_token
 from routers import machinery, bookings, contract, public_stats, contact_message, reviews
 import entities, schemas
 
@@ -35,17 +35,26 @@ def health_check():
 
 
 @app.post("/users/", response_model=schemas.UserOut)
-def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    db_user = db.query(entities.User).filter(entities.User.email == user.email).first()
+def create_user(
+    user: schemas.UserCreate,
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
+    payload = verify_firebase_token(token)
+    email = payload.get("email")
+    if not email:
+        raise HTTPException(status_code=401, detail="Token Firebase invalid")
+
+    db_user = db.query(entities.User).filter(entities.User.email == email).first()
     if db_user:
         raise HTTPException(status_code=400, detail="Email deja folosit")
 
     new_user = entities.User(
         nume=user.nume,
         prenume=user.prenume,
-        email=user.email,
+        email=email,
         telefon=user.telefon,
-        password_hash=hash_password(user.password)
+        password_hash="firebase_auth",  # placeholder ca să respecte NOT NULL fără migrare DB
     )
     db.add(new_user)
     db.commit()

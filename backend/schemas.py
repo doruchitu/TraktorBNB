@@ -6,9 +6,7 @@ from datetime import datetime, date as DateType
 class UserCreate(BaseModel):
     nume: str
     prenume: str
-    email: EmailStr
     telefon: str
-    password: str
 
 class UserOut(BaseModel):
     id: int

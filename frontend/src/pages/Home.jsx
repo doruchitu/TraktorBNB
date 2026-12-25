@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { auth } from "../firebase";
+import { signOut } from "firebase/auth";
 
 const judete = ["Toate", "Cluj", "Timiș", "Brașov", "Iași", "Sibiu", "Mureș", "Alba", "Galați", "Suceava", "Dolj"];
 
@@ -64,11 +65,16 @@ export default function Home() {
       .catch(err => {});
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
-  };
+const handleLogout = async () => {
+  try {
+    await signOut(auth);
+  } catch (err) {
+    console.error("Eroare la delogare:", err);
+  }
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  navigate("/login");
+};
 
   const handleSterge = async (utilajId) => {
     if (!window.confirm("Ești sigur că vrei să ștergi acest utilaj?")) return;
@@ -357,7 +363,7 @@ export default function Home() {
                       <span className="text-[14px] text-[#5a7a5a] font-sans font-semibold"> / zi</span>
                     </div>
                     <div className="flex gap-2">
-                      {u.owner?.email === currentUserEmail && (
+                      {u.owner?.id === user?.id && (
                         <button
                           onClick={(e) => { e.stopPropagation(); handleSterge(u.id); }}
                           className="bg-white text-red-600 border border-red-600 rounded-md px-3.5 py-2 text-[13px] hover:bg-red-50 transition-colors font-sans"
