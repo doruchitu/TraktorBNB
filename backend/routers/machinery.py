@@ -54,28 +54,6 @@ def get_machinery(machinery_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Utilajul nu a fost găsit")
     return machinery
 
-
-@router.put("/{machinery_id}", response_model=schemas.MachineryOut)
-def update_machinery(
-    machinery_id: int,
-    updates: schemas.MachineryCreate,
-    db: Session = Depends(get_db),
-    current_user: entities.User = Depends(get_current_user)
-):
-    machinery = db.query(entities.Machinery).filter(entities.Machinery.id == machinery_id).first()
-    if not machinery:
-        raise HTTPException(status_code=404, detail="Utilajul nu a fost găsit")
-    if machinery.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Nu ai permisiunea să editezi acest utilaj")
-    
-    for key, value in updates.model_dump().items():
-        setattr(machinery, key, value)
-    
-    db.commit()
-    db.refresh(machinery)
-    return machinery
-
-
 @router.delete("/{machinery_id}")
 def delete_machinery(
     machinery_id: int,
