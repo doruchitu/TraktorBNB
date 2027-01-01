@@ -70,7 +70,7 @@ export default function Rezervari() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.setAttribute("download", `contract_TBN_${String(bookingId).padStart(4, "0")}.pdf`);
+      link.setAttribute("download", `contract_TS_${String(bookingId).padStart(4, "0")}.pdf`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
