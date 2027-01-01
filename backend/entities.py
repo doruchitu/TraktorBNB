@@ -46,6 +46,7 @@ class BookingStatus:
     REJECTED = "rejected"
     CANCELLED = "cancelled"
     COMPLETED = "completed"
+    EXPIRED = "expired"
 
 
 class Booking(Base):

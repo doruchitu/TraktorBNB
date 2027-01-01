@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, model_validator
 from typing import Optional, List
 from datetime import datetime, date as DateType
 
@@ -27,8 +27,11 @@ class UserPublicOut(BaseModel):
     class Config:
         from_attributes = True
 
-# MACHINERY
+class UserContactOut(UserPublicOut):
+    email: Optional[str] = None
+    telefon: Optional[str] = None
 
+# MACHINERY
 class MachineryCreate(BaseModel):
     marca: str
     model: str
@@ -59,19 +62,19 @@ class MachineryOut(BaseModel):
         from_attributes = True
 
 class MachineryWithOwnerContactOut(MachineryOut):  
-    owner: UserOut
+    owner: UserContactOut
 
     class Config:
         from_attributes = True
 
 
 # BOOKING
-
-
 class BookingCreate(BaseModel):
     utilaj_id: int
     data_start: datetime
     data_end: datetime
+
+STATUSURI_CU_CONTACT = ("approved", "completed")
 
 class BookingOut(BaseModel):
     id: int
@@ -79,22 +82,26 @@ class BookingOut(BaseModel):
     data_start: datetime
     data_end: datetime
     created_at: datetime
-    utilaj: MachineryWithOwnerContactOut 
-    client: UserOut
+    utilaj: MachineryWithOwnerContactOut
+    client: UserContactOut
+
+    @model_validator(mode="after")
+    def ascunde_contactul(self):
+        if self.status not in STATUSURI_CU_CONTACT:
+            for persoana in (self.client, self.utilaj.owner):
+                persoana.email = None
+                persoana.telefon = None
+        return self
 
     class Config:
         from_attributes = True
 
-
 # TOKEN (pentru login)
-
-
 class Token(BaseModel):
     access_token: str
     token_type: str
 
 # review
-
 class ReviewCreate(BaseModel):
     booking_id: int
     rating: int

@@ -18,7 +18,7 @@ def create_review(
         raise HTTPException(status_code=404, detail="Rezervarea nu a fost găsită")
     if booking.client_id != current_user.id:
         raise HTTPException(status_code=403, detail="Nu poți evalua o rezervare care nu îți aparține")
-    if booking.status != "approved":
+    if booking.status not in [entities.BookingStatus.APPROVED, entities.BookingStatus.COMPLETED]:
         raise HTTPException(status_code=400, detail="Poți evalua doar rezervări aprobate")
     if not (1 <= review.rating <= 5):
         raise HTTPException(status_code=400, detail="Rating-ul trebuie să fie între 1 și 5")
