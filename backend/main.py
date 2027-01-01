@@ -1,3 +1,4 @@
+import os
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -21,12 +22,17 @@ def eroare_validare(request, exc):
     campuri = sorted({str(eroare["loc"][-1]) for eroare in exc.errors()})
     return JSONResponse(status_code=422, content={"detail": f"Date invalide: {', '.join(campuri)}."})
 
+ORIGINI_PERMISE = [
+    origine.strip().rstrip("/")
+    for origine in os.getenv("FRONTEND_URLS", "http://localhost:5173").split(",")
+    if origine.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ORIGINI_PERMISE,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(machinery.router, dependencies=[Depends(actualizeaza_statusuri)])
