@@ -1,50 +1,52 @@
-import sys
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sys
+from pathlib import Path
 
 import pytest
+from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BACKEND_DIR))
+
+# Alegem baza de test ÎNAINTE de a importa aplicația
+load_dotenv(BACKEND_DIR / ".env")
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+
+if not TEST_DATABASE_URL:
+    pytest.exit("TEST_DATABASE_URL lipsește. Testele nu pornesc.", returncode=1)
+
+if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
+    pytest.exit("Numele bazei de test trebuie să se termine în _test.", returncode=1)
+
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+# Abia acum importăm aplicația
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from database import Base          
-from auth import get_db            
+from database import Base, SessionLocal, engine
 from main import app
-import entities
 
-TEST_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://user_TraktorBNB:password_TraktorBNB@localhost:5432/TraktorBNB_db"
-)
-
-engine = create_engine(TEST_DATABASE_URL)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def setup_database():
+    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
 
 @pytest.fixture
 def db_session():
-    db = TestingSessionLocal()
+    db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
 
+
 @pytest.fixture
 def client():
     return TestClient(app)
+
 
 @pytest.fixture
 def auth_headers():
