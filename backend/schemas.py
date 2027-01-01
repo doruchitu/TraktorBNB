@@ -1,12 +1,15 @@
-from pydantic import BaseModel, EmailStr, model_validator
-from typing import Optional, List
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator, model_validator
+from typing import Optional, List, Annotated
 from datetime import datetime, date as DateType
+
+TextScurt = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Telefon = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9 .\-]{10,20}$")]
 
 # USER
 class UserCreate(BaseModel):
-    nume: str
-    prenume: str
-    telefon: str
+    nume: TextScurt
+    prenume: TextScurt
+    telefon: Telefon
 
 class UserOut(BaseModel):
     id: int
@@ -33,15 +36,23 @@ class UserContactOut(UserPublicOut):
 
 # MACHINERY
 class MachineryCreate(BaseModel):
-    marca: str
-    model: str
-    putere_cp: Optional[int] = None
-    judet: str
-    pret_zi: float
-    descriere: Optional[str] = ""
-    imagine_url: Optional[str] = ""
+    marca: TextScurt
+    model: TextScurt
+    putere_cp: Optional[int] = Field(default=None, gt=0, le=2000)
+    judet: TextScurt
+    pret_zi: float = Field(gt=0, le=100000)
+    descriere: str = Field(default="", max_length=2000)
+    imagine_url: str = Field(default="", max_length=500, pattern=r"^(https://.+)?$")
     data_disponibil_de: Optional[DateType] = None
     data_disponibil_pana: Optional[DateType] = None
+
+    @field_validator("data_disponibil_pana")
+    @classmethod
+    def verifica_perioada(cls, pana, info):
+        de = info.data.get("data_disponibil_de")
+        if de and pana and pana < de:
+            raise ValueError("Data de final este înaintea celei de început")
+        return pana
 
 class MachineryOut(BaseModel):
     id: int
@@ -103,9 +114,8 @@ class Token(BaseModel):
 
 # review
 class ReviewCreate(BaseModel):
-    booking_id: int
-    rating: int
-    comentariu: str | None = None
+    rating: int = Field(ge=1, le=5)
+    comentariu: str | None = Field(default=None, max_length=1000)
 
 class ReviewOut(BaseModel):
     id: int

@@ -9,10 +9,17 @@ from auth import get_db, get_current_user, oauth2_scheme, verify_firebase_token
 from routers import machinery, bookings, contract, public_stats, contact_message, reviews
 import entities, schemas
 from routers.bookings import actualizeaza_statusuri
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 entities.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="TraktorShare")
+
+@app.exception_handler(RequestValidationError)
+def eroare_validare(request, exc):
+    campuri = sorted({str(eroare["loc"][-1]) for eroare in exc.errors()})
+    return JSONResponse(status_code=422, content={"detail": f"Date invalide: {', '.join(campuri)}."})
 
 app.add_middleware(
     CORSMiddleware,

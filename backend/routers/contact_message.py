@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -12,9 +12,9 @@ GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 
 
 class ContactMessage(BaseModel):
-    nume: str
+    nume: str = Field(min_length=1, max_length=100, pattern=r"^[^\r\n]+$")
     email: EmailStr
-    mesaj: str
+    mesaj: str = Field(min_length=1, max_length=5000)
 
 
 @router.post("/")
