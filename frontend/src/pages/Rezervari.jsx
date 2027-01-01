@@ -115,6 +115,7 @@ export default function Rezervari() {
       case "rejected": return { classes: "bg-red-100 text-red-700", label: "Respins" };
       case "cancelled": return { classes: "bg-gray-100 text-gray-600", label: "Anulat" };
       case "completed": return { classes: "bg-blue-100 text-blue-700", label: "Finalizat" };
+      case "expired": return { classes: "bg-gray-100 text-gray-600", label: "Expirat" };
       default: return { classes: "bg-gray-100 text-gray-600", label: status };
     }
   };
@@ -124,8 +125,10 @@ export default function Rezervari() {
   };
 
   const calcZile = (start, end) => {
-    return Math.ceil((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24) + 1);
+  return Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
   };
+
+  const esteConfirmata = (status) => status === "approved" || status === "completed";
 
   return (
     <div className="min-h-screen bg-[#f7f5f0] font-serif pb-12">
@@ -219,6 +222,16 @@ export default function Rezervari() {
                               <p className="m-0 text-gray-500 text-[13px] font-sans">
                                 📍 {r.utilaj.judet}
                               </p>
+                              <p className="m-0 text-gray-500 text-[13px] font-sans">
+                                📍 {r.utilaj.judet}
+                              </p>
+                              {esteConfirmata(r.status) && (
+                                <p className="m-0 mt-1 text-gray-500 text-[13px] font-sans">
+                                  👤 {r.utilaj.owner.nume} {r.utilaj.owner.prenume}
+                                  {r.utilaj.owner.telefon && <> · 📞 {r.utilaj.owner.telefon}</>}
+                                  {r.utilaj.owner.email && <> · ✉️ {r.utilaj.owner.email}</>}
+                                </p>
+                              )}
                             </div>
                             <span className={`px-3 py-1 rounded-full text-[12px] font-sans font-bold whitespace-nowrap ${s.classes}`}>
                               {s.label}
@@ -252,7 +265,7 @@ export default function Rezervari() {
                                 {actionLoading === r.id + "cancel" ? "Se anulează..." : "Anulează rezervarea"}
                               </button>
                             )}
-                            {r.status === "approved" && (
+                            {esteConfirmata(r.status) && (
                               <>
                                 <button 
                                   onClick={() => handleDescarcaContract(r.id)} 
@@ -298,9 +311,11 @@ export default function Rezervari() {
                               <h3 className="m-0 mb-1 text-[#1a2e1a] text-[18px] font-bold">
                                 🚜 {r.utilaj.marca} {r.utilaj.model}
                               </h3>
-                              <p className="m-0 text-gray-500 text-[13px] font-sans">
-                                👤 {r.client.nume} {r.client.prenume} · 📞 {r.client.telefon}
-                              </p>
+                                <p className="m-0 text-gray-500 text-[13px] font-sans">
+                                  👤 {r.client.nume} {r.client.prenume}
+                                  {r.client.telefon && <> · 📞 {r.client.telefon}</>}
+                                  {r.client.email && <> · ✉️ {r.client.email}</>}
+                                </p>
                             </div>
                             <span className={`px-3 py-1 rounded-full text-[12px] font-sans font-bold whitespace-nowrap ${s.classes}`}>
                               {s.label}
@@ -343,7 +358,7 @@ export default function Rezervari() {
                                 </button>
                               </>
                             )}
-                            {r.status === "approved" && (
+                            {esteConfirmata(r.status) && (
                               <button 
                                 onClick={() => handleDescarcaContract(r.id)} 
                                 className="bg-[#1a2e1a] hover:bg-[#2d4a2d] text-[#e8d5a3] border-none rounded-md px-5 py-2 text-[13px] cursor-pointer font-serif transition-colors"
