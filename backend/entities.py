@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boo
 from sqlalchemy.orm import relationship
 from database import Base
 import datetime
+from sqlalchemy.dialects.postgresql import ARRAY
 
 class User(Base):
     __tablename__ = "users"
@@ -76,3 +77,22 @@ class Review(Base):
 
     utilaj = relationship("Machinery", back_populates="reviews")
     client = relationship("User")
+
+class ErrorCode(Base):
+    __tablename__ = "error_codes"
+
+    id = Column(Integer, primary_key=True)
+    marca = Column(String, nullable=False)
+    tip_utilaj = Column(String, nullable=False)
+    modele = Column(ARRAY(Text), nullable=False)
+    unitate = Column(String)
+    sistem = Column(String)
+    cod = Column(String, nullable=False)
+    prioritate = Column(String)
+    descriere = Column(Text, nullable=False)
+    cauza = Column(Text)
+    efect = Column(Text)
+    actiune = Column(Text)
+    referinta = Column(Text)
+    manual = Column(String, nullable=False)
+    pagina = Column(Integer, nullable=False)

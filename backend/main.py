@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from database import engine
 from auth import get_db, get_current_user, oauth2_scheme, verify_firebase_token
-from routers import machinery, bookings, contract, public_stats, contact_message, reviews
+from routers import machinery, bookings, contract, public_stats, contact_message, reviews, asistent
 import entities, schemas
 from routers.bookings import actualizeaza_statusuri
 from fastapi.exceptions import RequestValidationError
@@ -41,6 +41,7 @@ app.include_router(contract.router, dependencies=[Depends(actualizeaza_statusuri
 app.include_router(public_stats.router)
 app.include_router(contact_message.router)
 app.include_router(reviews.router, dependencies=[Depends(actualizeaza_statusuri)])
+app.include_router(asistent.router)
 
 
 @app.get("/")
