@@ -114,6 +114,7 @@ class Token(BaseModel):
 
 # review
 class ReviewCreate(BaseModel):
+    booking_id: int
     rating: int = Field(ge=1, le=5)
     comentariu: str | None = Field(default=None, max_length=1000)
 
