@@ -5,36 +5,27 @@ def test_health_check(client):
     assert response.status_code == 200
     assert response.json() == {"status": "online"}
 
-def test_create_user_success(client):
-    response = client.post("/users/", json={
-        "nume": "Ion", "prenume": "Popescu",
-        "email": "ion@test.com",
-        "telefon": "0712345678",
-        "password": "parola123"
-    })
+DATE_USER = {"nume": "Ion", "prenume": "Popescu", "telefon": "0712345678"}
+
+def test_create_user_success(client, auth_headers):
+    response = client.post("/users/", json=DATE_USER, headers=auth_headers("ion@test.com"))
     assert response.status_code == 200
     assert response.json()["email"] == "ion@test.com"
-    assert "password" not in response.json()  # parola nu se returneaza
+    assert "password_hash" not in response.json()
 
-def test_create_user_email_duplicat(client):
-    client.post("/users/", json={
-        "nume": "Ion", "prenume": "Popescu",
-        "email": "duplicat@test.com",
-        "telefon": "0712345678", "password": "parola123"
-    })
-    response = client.post("/users/", json={
-        "nume": "Maria", "prenume": "Ionescu",
-        "email": "duplicat@test.com",
-        "telefon": "0787654321", "password": "altaparola"
-    })
+def test_create_user_fara_token(client):
+    response = client.post("/users/", json=DATE_USER)
+    assert response.status_code == 401
+
+def test_create_user_email_duplicat(client, auth_headers):
+    headers = auth_headers("duplicat@test.com")
+    client.post("/users/", json=DATE_USER, headers=headers)
+    response = client.post("/users/", json=DATE_USER, headers=headers)
     assert response.status_code == 400
     assert "Email deja folosit" in response.json()["detail"]
 
-def test_create_user_campuri_lipsa(client):
-    response = client.post("/users/", json={
-        "nume": "Ion", "email": "ion@test.com"
-        # lipsesc prenume, telefon, password
-    })
+def test_create_user_campuri_lipsa(client, auth_headers):
+    response = client.post("/users/", json={"nume": "Ion"}, headers=auth_headers("ion@test.com"))
     assert response.status_code == 422
 
 # MACHINERY
