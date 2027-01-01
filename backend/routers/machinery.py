@@ -1,19 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from database import SessionLocal
 import entities, schemas
-from auth import get_current_user
+from auth import get_current_user, get_db
 
 router = APIRouter(prefix="/machinery", tags=["Machinery"])
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
 
 @router.post("/", response_model=schemas.MachineryOut)
 def create_machinery(

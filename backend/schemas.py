@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator, model_validator
-from typing import Optional, List, Annotated
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from typing import Optional, Annotated
 from datetime import datetime, date as DateType
 
 TextScurt = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -106,11 +106,6 @@ class BookingOut(BaseModel):
 
     class Config:
         from_attributes = True
-
-# TOKEN (pentru login)
-class Token(BaseModel):
-    access_token: str
-    token_type: str
 
 # review
 class ReviewCreate(BaseModel):

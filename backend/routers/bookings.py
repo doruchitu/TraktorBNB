@@ -3,21 +3,13 @@ from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime, date, time, timedelta, timezone
 from zoneinfo import ZoneInfo
-from database import SessionLocal
 import entities, schemas
-from auth import get_current_user
+from auth import get_current_user, get_db
 from sqlalchemy import or_
 
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
 DURATA_MAXIMA_ZILE = 30
 ORE_EXPIRARE_PENDING = 48
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 def _ro_tz():
     try:
