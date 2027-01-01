@@ -24,7 +24,7 @@ export default function Ghiduri() {
         { subtitlu: "Poza contează cel mai mult", text: "Fă poza la lumină naturală, de preferat afară, dintr-un unghi care arată tot utilajul. Un fermier decide în câteva secunde dacă dă click mai departe." },
         { subtitlu: "Descrie exact ce oferi", text: "Menționează puterea în CP, anul dacă e relevant, ce accesorii vin cu utilajul și pentru ce tip de lucrări e potrivit. Cu cât descrierea e mai completă, cu atât primești mai puține mesaje cu întrebări de bază." },
         { subtitlu: "Stabilește un preț realist", text: "Uită-te la utilaje similare deja publicate pe platformă înainte să stabilești prețul pe zi. Un preț prea mare descurajează cererile, unul prea mic ridică suspiciuni." },
-        { subtitlu: "Actualizează disponibilitatea", text: "Dacă utilajul e ocupat cu alte treburi într-o perioadă, actualizează intervalul de disponibilitate — calendarul din platformă se bazează pe această informație." },
+        { subtitlu: "Alege corect disponibilitatea", text: "Setează la publicare perioada în care utilajul e liber. Calendarul se bazează pe ea, iar intervalul nu poate fi modificat ulterior." },
       ],
     },
     {
@@ -34,9 +34,9 @@ export default function Ghiduri() {
       intro: "Procesul are trei etape simple, dar e util să știi exact ce înseamnă fiecare status.",
       puncte: [
         { subtitlu: "Cererea intră în așteptare", text: "Imediat după ce trimiți cererea, aceasta apare cu statusul „În așteptare” în panoul de Rezervări al proprietarului. Zilele selectate sunt deja blocate pentru alți clienți, chiar înainte de aprobare." },
-        { subtitlu: "Proprietarul aprobă sau respinge", text: "Proprietarul vede cererea ta cu toate detaliile — interval, utilaj, datele tale de contact — și decide. Dacă respinge, zilele se eliberează automat și poți căuta alt utilaj." },
+        { subtitlu: "Proprietarul aprobă sau respinge", text: "Proprietarul vede utilajul, intervalul și numele tău, apoi decide. Datele de contact devin vizibile pentru ambele părți doar după aprobare. Dacă respinge, zilele se eliberează automat." },
         { subtitlu: "După aprobare, ai acces la contract", text: "Odată aprobată, cererea trece pe „Aprobat” și butonul de descărcare a modelului de contract devine activ, atât pentru tine cât și pentru proprietar." },
-        { subtitlu: "Dacă proprietarul nu răspunde", text: "Platforma nu are momentan un termen automat de expirare a cererilor. Dacă nu primești un răspuns în câteva zile, cel mai simplu e să contactezi proprietarul direct la datele afișate în profilul utilajului." },
+        { subtitlu: "Dacă proprietarul nu răspunde", text: "Cererea expiră automat după 48 de ore sau când trece ziua de început, iar zilele se eliberează. Poți trimite apoi o cerere nouă." },
       ],
     },
     {

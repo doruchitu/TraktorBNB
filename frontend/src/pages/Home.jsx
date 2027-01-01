@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { auth } from "../firebase";
 import { signOut, onAuthStateChanged } from "firebase/auth";
-
-const judete = ["Toate", "Cluj", "Timiș", "Brașov", "Iași", "Sibiu", "Mureș", "Alba", "Galați", "Suceava", "Dolj"];
+import { JUDETE } from "../constants/judete";
 
 const formatDateLocal = (date) => {
   const y = date.getFullYear();
@@ -23,6 +22,8 @@ const calcNumarZile = (startStr, endStr) => {
   const [y2, m2, d2] = endStr.split("-").map(Number);
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1;
 };
+
+const MAX_ZILE = 30;
 
 export default function Home() {
   const navigate = useNavigate();
@@ -157,30 +158,30 @@ const esteOcupata = (data) => {
 
   const handleClickZi = (data) => {
     if (esteOcupata(data) || !esteDisponibila(data, modalUtilaj)) return;
+    setBookingError("");
     const str = formatDateLocal(data);
-    if (!dataStart || (dataStart && dataEnd)) {
+
+    if (!dataStart || dataEnd || str < dataStart) {
       setDataStart(str);
       setDataEnd(null);
-    } else {
-      if (str <= dataStart) {
-        setDataStart(str);
-        setDataEnd(null);
-      } else {
-        let current = parseDateLocal(dataStart);
-        const end = parseDateLocal(str);
-        let valid = true;
-        while (current <= end) {
-          if (esteOcupata(current)) { valid = false; break; }
-          current.setDate(current.getDate() + 1);
-        }
-        if (!valid) {
-          setBookingError("Există zile ocupate în intervalul selectat.");
-          return;
-        }
-        setDataEnd(str);
-        setBookingError("");
-      }
+      return;
     }
+
+    if (calcNumarZile(dataStart, str) > MAX_ZILE) {
+      setBookingError(`O rezervare poate avea cel mult ${MAX_ZILE} de zile.`);
+      return;
+    }
+
+    const current = parseDateLocal(dataStart);
+    const end = parseDateLocal(str);
+    while (current <= end) {
+      if (esteOcupata(current)) {
+        setBookingError("Există zile ocupate în intervalul selectat.");
+        return;
+      }
+      current.setDate(current.getDate() + 1);
+    }
+    setDataEnd(str);
   };
 
   const handleRezerva = async () => {
@@ -307,19 +308,14 @@ const esteOcupata = (data) => {
         {/* FILTERS */}
         <div className={`flex flex-wrap items-center gap-2 mb-8 transition-all duration-700 delay-300 ${visible ? "opacity-100" : "opacity-0"}`}>
           <span className="text-[13px] text-gray-500 font-sans mr-1">Județ:</span>
-          {judete.map(j => (
-            <button 
-              key={j} 
-              onClick={() => setJudetFiltrat(j)} 
-              className={`px-4 py-1.5 rounded-full text-[13px] font-sans transition-colors ${
-                judetFiltrat === j 
-                  ? "bg-[#1a2e1a] text-[#e8d5a3] border-transparent" 
-                  : "bg-white text-gray-600 border border-gray-300 hover:bg-gray-50"
-              }`}
+            <select
+              value={judetFiltrat}
+              onChange={e => setJudetFiltrat(e.target.value)}
+              className="px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-[14px] text-gray-600 font-sans outline-none focus:border-[#4a7c4a]"
             >
-              {j}
-            </button>
-          ))}
+              <option value="Toate">Toate</option>
+              {JUDETE.map(j => <option key={j} value={j}>{j}</option>)}
+            </select>
           <span className="ml-auto text-[13px] text-gray-500 font-sans">
             {utilajeFiltrate.length} utilaje găsite
           </span>
@@ -638,6 +634,9 @@ const esteOcupata = (data) => {
                   })}
                 </div>
 
+                <p className="text-gray-500 font-sans text-[12px] mt-0 mb-4">
+                    Pentru o singură zi, apasă de două ori pe ea. Maximum {MAX_ZILE} de zile.
+                </p>
                 {(dataStart || dataEnd) && (
                   <div className="bg-[#f0f7f0] rounded-lg p-3 mb-4 border border-[#d4e8d4] font-sans text-[13px]">
                     <div className="flex justify-between">

@@ -50,11 +50,11 @@ export default function Rezervari() {
       await api.put(`/bookings/${bookingId}/${action}`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      fetchData();
     } catch (err) {
-      console.error(err);
+      alert(err.response?.data?.detail || "Acțiunea nu a reușit. Încearcă din nou.");
     } finally {
       setActionLoading(null);
+      fetchData();
     }
   };
 

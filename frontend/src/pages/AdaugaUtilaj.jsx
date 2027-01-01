@@ -2,8 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { auth } from "../firebase";
-
-const judete = ["Cluj", "Timiș", "Brașov", "Iași", "Sibiu", "Mureș", "Alba", "Galați", "Suceava", "Dolj"];
+import { JUDETE } from "../constants/judete";
 
 export default function AdaugaUtilaj() {
   const navigate = useNavigate();
@@ -20,7 +19,7 @@ export default function AdaugaUtilaj() {
   const [error, setError] = useState("");
 
   const updateField = (field, value) => {
-    setFormData({ ...formData, [field]: value });
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleImageUpload = async (e) => {
@@ -40,9 +39,11 @@ export default function AdaugaUtilaj() {
         `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`,
         { method: "POST", body: uploadData }
       );
+      if (!res.ok) throw new Error("Upload eșuat");
       const data = await res.json();
       updateField("imagine_url", data.secure_url);
     } catch (err) {
+      setImagePreview(null);
       setError("Eroare la încărcarea imaginii.");
     } finally {
       setUploading(false);
@@ -181,7 +182,7 @@ export default function AdaugaUtilaj() {
                 className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-[14px] font-sans outline-none focus:border-[#4a7c4a] focus:ring-1 focus:ring-[#4a7c4a] mb-4 transition-shadow box-border bg-white"
               >
                 <option value="">Selectează județul</option>
-                {judete.map(j => <option key={j} value={j}>{j}</option>)}
+                {JUDETE.map(j => <option key={j} value={j}>{j}</option>)}
               </select>
 
               <label className="block text-[13px] text-gray-500 mb-1.5 font-sans">Preț pe zi (lei)</label>
