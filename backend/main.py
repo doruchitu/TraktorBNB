@@ -38,6 +38,8 @@ app.add_middleware(
 app.include_router(machinery.router, dependencies=[Depends(actualizeaza_statusuri)])
 app.include_router(bookings.router, dependencies=[Depends(actualizeaza_statusuri)])
 app.include_router(contract.router, dependencies=[Depends(actualizeaza_statusuri)])
+app.include_router(public_stats.router)
+app.include_router(contact_message.router)
 app.include_router(reviews.router, dependencies=[Depends(actualizeaza_statusuri)])
 
 

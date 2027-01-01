@@ -68,3 +68,9 @@ def test_contract_fara_auth(client):
 def test_contract_rezervare_inexistenta(client):
     response = client.get("/contract/99999")
     assert response.status_code == 401
+
+# STATISTICI
+def test_statistici(client):
+    response = client.get("/stats/")
+    assert response.status_code == 200
+    assert response.json() == {"total_utilaje": 0, "total_useri": 0}
