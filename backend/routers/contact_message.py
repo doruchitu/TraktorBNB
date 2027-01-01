@@ -1,14 +1,14 @@
+import os
+
+import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr, Field
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-import os
 
 router = APIRouter(prefix="/contact", tags=["Contact"])
 
-GMAIL_USER = os.getenv("GMAIL_USER")
-GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
+RESEND_URL = "https://api.resend.com/emails"
+RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL")
 
 
 class ContactMessage(BaseModel):
@@ -19,32 +19,27 @@ class ContactMessage(BaseModel):
 
 @router.post("/")
 def trimite_mesaj(data: ContactMessage):
-    if not GMAIL_USER or not GMAIL_APP_PASSWORD:
+    if not RESEND_API_KEY or not CONTACT_EMAIL:
         raise HTTPException(status_code=500, detail="Serviciul de email nu este configurat")
 
-    msg = MIMEMultipart()
-    msg["From"] = GMAIL_USER
-    msg["To"] = GMAIL_USER
-    msg["Subject"] = f"Mesaj nou de la {data.nume} - TraktorShare Contact"
-    msg["Reply-To"] = data.email
-
-    body = f"""Mesaj nou primit prin formularul de contact TraktorShare
-
-Nume: {data.nume}
-Email: {data.email}
-
-Mesaj:
-{data.mesaj}
-"""
-    msg.attach(MIMEText(body, "plain"))
+    email = {
+        "from": "TraktorShare <onboarding@resend.dev>",
+        "to": [CONTACT_EMAIL],
+        "reply_to": data.email,
+        "subject": f"Mesaj nou de la {data.nume} - TraktorShare Contact",
+        "text": f"Nume: {data.nume}\nEmail: {data.email}\n\nMesaj:\n{data.mesaj}",
+    }
 
     try:
-        server = smtplib.SMTP("smtp.gmail.com", 587)
-        server.starttls()
-        server.login(GMAIL_USER, GMAIL_APP_PASSWORD)
-        server.sendmail(GMAIL_USER, GMAIL_USER, msg.as_string())
-        server.quit()
-    except Exception:
-        raise HTTPException(status_code=500, detail="Eroare la trimiterea mesajului. Încearcă din nou.")
+        raspuns = requests.post(
+            RESEND_URL,
+            json=email,
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
+            timeout=10,
+        )
+        raspuns.raise_for_status()
+    except requests.RequestException as eroare:
+        print(f"Eroare Resend: {eroare}")
+        raise HTTPException(status_code=502, detail="Eroare la trimiterea mesajului. Încearcă din nou.")
 
     return {"message": "Mesaj trimis cu succes"}

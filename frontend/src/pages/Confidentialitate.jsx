@@ -88,6 +88,7 @@ export default function Confidentialitate() {
               "Vercel (aplicație frontend)",
               "Firebase / Google (autentificare)",
               "Cloudinary (stocare imagini)",
+              "Resend (trimiterea mesajelor din formularul de contact)",
             ]} />
             <P>Nu vindem și nu închiriem datele tale către terți în scopuri publicitare.</P>
           </Section>
