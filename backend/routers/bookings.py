@@ -6,8 +6,11 @@ from zoneinfo import ZoneInfo
 from database import SessionLocal
 import entities, schemas
 from auth import get_current_user
+from sqlalchemy import or_
 
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
+DURATA_MAXIMA_ZILE = 30
+ORE_EXPIRARE_PENDING = 48
 
 def get_db():
     db = SessionLocal()
@@ -29,6 +32,25 @@ def _to_ro_date(dt: datetime) -> date:
     if dt.tzinfo is not None:
         return dt.astimezone(_ro_tz()).date()
     return dt.date()
+
+def actualizeaza_statusuri(db: Session = Depends(get_db)):
+    azi = datetime.combine(_today_ro(), time.min)
+    limita_pending = datetime.utcnow() - timedelta(hours=ORE_EXPIRARE_PENDING)
+
+    db.query(entities.Booking).filter(
+        entities.Booking.status == entities.BookingStatus.PENDING,
+        or_(
+            entities.Booking.created_at < limita_pending,
+            entities.Booking.data_start < azi,
+        ),
+    ).update({"status": entities.BookingStatus.EXPIRED}, synchronize_session=False)
+
+    db.query(entities.Booking).filter(
+        entities.Booking.status == entities.BookingStatus.APPROVED,
+        entities.Booking.data_end < azi,
+    ).update({"status": entities.BookingStatus.COMPLETED}, synchronize_session=False)
+
+    db.commit()
 
 
 @router.post("/", response_model=schemas.BookingOut)
@@ -55,10 +77,16 @@ def create_booking(
 
     if end_date < start_date:
         raise HTTPException(status_code=400, detail="Data de sfârșit nu poate fi înainte de data de început.")
+
+    if (end_date - start_date).days + 1 > DURATA_MAXIMA_ZILE:
+        raise HTTPException(status_code=400, detail=f"O rezervare poate avea cel mult {DURATA_MAXIMA_ZILE} de zile.")
+    
     if start_date < _today_ro():
         raise HTTPException(status_code=400, detail="Nu poți face o rezervare în trecut.")
+    
     if utilaj.data_disponibil_de and start_date < utilaj.data_disponibil_de:
         raise HTTPException(status_code=400, detail=f"Utilajul este disponibil începând cu {utilaj.data_disponibil_de}.")
+    
     if utilaj.data_disponibil_pana and end_date > utilaj.data_disponibil_pana:
         raise HTTPException(status_code=400, detail=f"Utilajul este disponibil până la {utilaj.data_disponibil_pana}.")
 

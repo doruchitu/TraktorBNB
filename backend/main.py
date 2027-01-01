@@ -8,6 +8,7 @@ from database import engine
 from auth import get_db, get_current_user, oauth2_scheme, verify_firebase_token
 from routers import machinery, bookings, contract, public_stats, contact_message, reviews
 import entities, schemas
+from routers.bookings import actualizeaza_statusuri
 
 entities.Base.metadata.create_all(bind=engine)
 
@@ -21,12 +22,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(machinery.router)
-app.include_router(bookings.router)
-app.include_router(contract.router)
-app.include_router(public_stats.router)
-app.include_router(contact_message.router)
-app.include_router(reviews.router)
+app.include_router(machinery.router, dependencies=[Depends(actualizeaza_statusuri)])
+app.include_router(bookings.router, dependencies=[Depends(actualizeaza_statusuri)])
+app.include_router(contract.router, dependencies=[Depends(actualizeaza_statusuri)])
+app.include_router(reviews.router, dependencies=[Depends(actualizeaza_statusuri)])
 
 
 @app.get("/")

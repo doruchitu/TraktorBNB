@@ -61,7 +61,7 @@ def download_contract(
     booking = db.query(entities.Booking).filter(entities.Booking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="Rezervarea nu a fost gasita")
-    if booking.status != "approved":
+    if booking.status not in [entities.BookingStatus.APPROVED, entities.BookingStatus.COMPLETED]:
         raise HTTPException(status_code=400, detail="Contractul e disponibil doar pentru rezervari aprobate")
     if booking.client_id != current_user.id and booking.utilaj.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Nu ai acces la acest contract")
