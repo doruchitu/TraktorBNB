@@ -56,6 +56,8 @@ export default function AdaugaUtilaj() {
       const token = await auth.currentUser.getIdToken();
       await api.post("/machinery/", {
         ...formData,
+        data_disponibil_de: formData.data_disponibil_de || null,
+        data_disponibil_pana: formData.data_disponibil_pana || null,
         putere_cp: formData.putere_cp ? parseInt(formData.putere_cp) : null,
         pret_zi: parseFloat(formData.pret_zi),
       }, {
@@ -63,7 +65,8 @@ export default function AdaugaUtilaj() {
       });
       navigate("/home");
     } catch (err) {
-      setError(err.response?.data?.detail || "Eroare la adăugarea utilajului.");
+        const detail = err.response?.data?.detail;
+        setError(typeof detail === "string" ? detail : "Verifică datele introduse.");
     } finally {
       setLoading(false);
     }
